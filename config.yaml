@@ -1,0 +1,35 @@
+custom_handler: llm_router.handler.my_custom_llm
+
+model_list:
+  # Explicit alias clients can target by name.
+  - model_name: router-model
+    litellm_params:
+      model: my-custom-llm/my-model
+
+  # Wildcard catch-all: any model name (e.g. claude-haiku-4-5-20251001, gpt-4o,
+  # claude-opus-4) is routed through our custom handler, which then picks the
+  # actual lower/higher backend internally.
+  - model_name: "*"
+    litellm_params:
+      model: my-custom-llm/my-model
+
+litellm_settings:
+  drop_params: true
+  custom_provider_map:
+    - provider: my-custom-llm
+      custom_handler: llm_router.handler.my_custom_llm
+
+environment_variables:
+  # Non-secret model identifiers (safe to commit).
+  # Base URLs and API keys live in .env (loaded automatically by litellm).
+  DECIDER_MODEL: ollama/qwen2.5:3b-instruct
+
+  # Both tiers hit Anthropic directly.
+  LOWER_MODEL: anthropic/claude-haiku-4-5-20251001
+  HIGHER_MODEL: anthropic/claude-opus-4-5-20250929
+
+  # Routing bias: low | med | high
+  #   low  = prefer cheap LOWER model; only escalate on strong complexity signals
+  #   med  = balanced (default)
+  #   high = prefer quality HIGHER model; only de-escalate on obviously trivial input
+  ROUTER_BIAS: med
